@@ -430,6 +430,7 @@
   </main>
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const $ = s => document.querySelector(s);
     const h = (tag, attrs, ...children) => {
@@ -445,8 +446,22 @@
     let toastTimer;
     function toast(message) {
       const el = $("#toast"); el.textContent = message; el.style.display = "block";
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = "none", 4500);
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = "none", 5000);
     }
+
+    // Conexão pública do projeto Supabase. A chave Publishable é apropriada
+    // para o navegador; a segurança dos dados é aplicada pelas políticas RLS.
+    const SUPABASE_URL = "https://wnylmqufallpymepafjp.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_kbJ7dFTTJKcY-DpHm4FRwQ_t3kaI0lz";
+    const supabaseReady = Boolean(window.supabase && window.supabase.createClient);
+    const db = supabaseReady
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
+
+    const data = { guests: [], menu: [] };
+    let connectionState = "connecting";
+    let realtimeChannel = null;
+    const sharedError = "Não foi possível salvar agora. Verifique sua conexão e tente novamente.";
 
     // Contagem regressiva para a virada, no horário de Brasília.
     const target = new Date("2027-01-01T00:00:00-03:00");
@@ -473,57 +488,85 @@
       Adicionais: ["Copos", "Taças", "Pratos descartáveis", "Talheres", "Guardanapos", "Papel-toalha", "Abridor de garrafa", "Saca-rolhas", "Balde de gelo", "Cooler", "Sacos de lixo", "Potes para guardar comida", "Papel-alumínio", "Velas", "Caixa de som"]
     };
     const cats = ["Salgados", "Doces", "Bebidas", "Adicionais"];
-    const data = { guests: [], menu: [] };
-    let db = null, mode = "local";
-    const STORAGE_KEY = "reveillon27-v2";
 
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (saved) { data.guests = saved.guests || []; data.menu = saved.menu || []; }
-    } catch (error) { /* armazenamento local indisponível */ }
-    const saveLocal = () => {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (error) {}
-    };
-    const sharedError = "Não foi possível atualizar a lista compartilhada. Tente novamente ou avise quem organiza a página.";
-
-    async function add(collection, item) {
-      item.at = Date.now();
-      if (mode === "shared" && db) {
-        try { await db.collection(collection).add(item); }
-        catch (error) { toast(sharedError); }
-        return;
-      }
-      item.id = Math.random().toString(36).slice(2);
-      data[collection].push(item); saveLocal(); render();
-    }
-    async function remove(collection, id) {
-      if (mode === "shared" && db) {
-        try { await db.collection(collection).doc(id).delete(); }
-        catch (error) { toast(sharedError); }
-        return;
-      }
-      data[collection] = data[collection].filter(item => item.id !== id);
-      saveLocal(); render();
+    function setConnection(message, state) {
+      connectionState = state;
+      $("#mode").textContent = message;
+      $("#mode").dataset.state = state;
     }
 
-    // Mantém a integração com o banco de dados do ambiente Claude, quando disponível.
-    // Fora desse ambiente, a página funciona em modo local neste navegador/aparelho.
-    (async () => {
+    function mapGuest(row) {
+      return { id: row.id, name: row.nome, plus: Number(row.acompanhantes || 0), st: row.status, created_at: row.created_at };
+    }
+    function mapContribution(row) {
+      return { id: row.id, who: row.responsavel, cat: row.categoria, item: row.item, created_at: row.created_at };
+    }
+
+    async function loadLists() {
+      if (!db) throw new Error("A biblioteca do Supabase não carregou.");
+      const [guestsResult, menuResult] = await Promise.all([
+        db.from("presencas").select("id,nome,acompanhantes,status,created_at").order("created_at", { ascending: true }),
+        db.from("contribuicoes").select("id,responsavel,categoria,item,created_at").order("created_at", { ascending: true })
+      ]);
+      if (guestsResult.error) throw guestsResult.error;
+      if (menuResult.error) throw menuResult.error;
+      data.guests = (guestsResult.data || []).map(mapGuest);
+      data.menu = (menuResult.data || []).map(mapContribution);
+      render();
+      setConnection("Lista compartilhada: informações salvas no banco e sincronizadas entre os convidados.", "connected");
+    }
+
+    function subscribeRealtime() {
+      if (!db) return;
+      if (realtimeChannel) db.removeChannel(realtimeChannel);
+      realtimeChannel = db.channel("reveillon-2027-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "presencas" }, loadLists)
+        .on("postgres_changes", { event: "*", schema: "public", table: "contribuicoes" }, loadLists)
+        .subscribe(status => {
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setConnection("Conexão instável. Tentando sincronizar novamente…", "warning");
+          }
+        });
+    }
+
+    async function connectSharedList() {
+      if (!db) {
+        setConnection("Não foi possível carregar a conexão com o banco. Atualize a página ou avise a organização.", "error");
+        toast("A conexão com o banco não carregou.");
+        return;
+      }
+      setConnection("Conectando à lista compartilhada…", "connecting");
       try {
-        if (!window.claude || typeof window.claude.use !== "function") { render(); return; }
-        const connection = await window.claude.use("db");
-        if (!connection) { render(); return; }
-        db = connection; mode = "shared"; data.guests = []; data.menu = [];
-        for (const collection of ["guests", "menu"]) {
-          db.collection(collection).onSnapshot(snapshot => {
-            data[collection] = snapshot.docs
-              .map(doc => ({ ...doc.data(), id: doc.id }))
-              .sort((a, b) => (a.at || 0) - (b.at || 0));
-            render();
-          }, () => toast("Não foi possível sincronizar a lista compartilhada."));
-        }
-      } catch (error) { mode = "local"; render(); }
-    })();
+        await loadLists();
+        subscribeRealtime();
+      } catch (error) {
+        console.error("Erro ao conectar ao Supabase:", error);
+        setConnection("Não foi possível carregar a lista compartilhada. Confira as tabelas e políticas do Supabase.", "error");
+        toast("Falha ao conectar ao Supabase. Nenhuma resposta foi salva localmente.");
+      }
+    }
+
+    async function addGuest(guest) {
+      if (!db || connectionState !== "connected") throw new Error("A lista compartilhada ainda não está disponível.");
+      const { error } = await db.from("presencas").insert({
+        nome: guest.name,
+        acompanhantes: guest.plus,
+        status: guest.st
+      });
+      if (error) throw error;
+      await loadLists();
+    }
+
+    async function addContribution(item) {
+      if (!db || connectionState !== "connected") throw new Error("A lista compartilhada ainda não está disponível.");
+      const { error } = await db.from("contribuicoes").insert({
+        responsavel: item.who,
+        categoria: item.cat,
+        item: item.item
+      });
+      if (error) throw error;
+      await loadLists();
+    }
 
     function updateSuggestions() {
       const category = $("#mcat").value;
@@ -571,9 +614,6 @@
       $("#tConf").textContent = confirmed;
       $("#tMaybe").textContent = maybe;
       $("#tMenu").textContent = data.menu.length;
-      $("#mode").textContent = mode === "shared"
-        ? "Lista compartilhada: as respostas são sincronizadas para quem acessa esta página."
-        : "Modo local: os dados ficam salvos somente neste navegador e aparelho.";
       const guestList = $("#gl");
       guestList.replaceChildren();
       if (!data.guests.length) guestList.append(h("li", { class: "empty" }, "A lista ainda está vazia. Confirme sua presença!"));
@@ -581,8 +621,7 @@
         const people = 1 + Number(guest.plus || 0);
         guestList.append(h("li", {},
           h("span", { class: "name" }, guest.name, h("small", {}, `${people} pessoa(s) no total${Number(guest.plus) ? ` · ${guest.plus} acompanhante(s)` : ""}`)),
-          h("span", { class: "tag" + (guest.st === "talvez" ? " maybe" : "") }, guest.st === "talvez" ? "Talvez" : "Confirmado"),
-          h("button", { class: "remove", type: "button", "aria-label": "Remover " + guest.name, onclick: () => remove("guests", guest.id) }, "Remover")
+          h("span", { class: "tag" + (guest.st === "talvez" ? " maybe" : "") }, guest.st === "talvez" ? "Talvez" : "Confirmado")
         ));
       });
 
@@ -593,8 +632,7 @@
         const list = h("ul", { class: "list" });
         if (!items.length) list.append(h("li", { class: "empty" }, "Ninguém adicionou nada nesta categoria ainda."));
         else items.forEach(item => list.append(h("li", {},
-          h("span", { class: "name" }, item.item, h("small", {}, "Levado por " + item.who)),
-          h("button", { class: "remove", type: "button", "aria-label": "Remover " + item.item, onclick: () => remove("menu", item.id) }, "Remover")
+          h("span", { class: "name" }, item.item, h("small", {}, "Levado por " + item.who))
         )));
         menuList.append(h("div", { class: "menu-category" },
           h("h3", {}, icon + " " + category, h("span", {}, `${items.length} ${items.length === 1 ? "item" : "itens"}`)),
@@ -604,29 +642,47 @@
       $("#wa").href = "https://wa.me/?text=" + encodeURIComponent(summary());
     }
 
-    $("#gf").addEventListener("submit", event => {
+    $("#gf").addEventListener("submit", async event => {
       event.preventDefault();
+      const button = $("#gf button[type=submit]");
       const name = $("#gname").value.trim();
       if (!name) return;
-      add("guests", { name, plus: Number($("#gplus").value), st: $("#gst").value });
-      $("#gname").value = ""; $("#gplus").value = "0"; $("#gst").value = "vou";
-      toast("Sua resposta foi adicionada à lista.");
+      button.disabled = true; button.textContent = "Salvando…";
+      try {
+        await addGuest({ name, plus: Number($("#gplus").value), st: $("#gst").value });
+        $("#gname").value = ""; $("#gplus").value = "0"; $("#gst").value = "vou";
+        toast("Presença registrada e compartilhada com a lista!");
+      } catch (error) {
+        console.error("Erro ao salvar presença:", error);
+        toast(error?.message === "A lista compartilhada ainda não está disponível." ? error.message : sharedError);
+      } finally { button.disabled = false; button.textContent = "Adicionar à lista de presença"; }
     });
-    $("#mf").addEventListener("submit", event => {
+
+    $("#mf").addEventListener("submit", async event => {
       event.preventDefault();
+      const button = $("#mf button[type=submit]");
       const item = $("#mitem").value.trim(), who = $("#mwho").value.trim();
       if (!item || !who) return;
-      add("menu", { cat: $("#mcat").value, item, who });
-      $("#mitem").value = "";
-      toast("Contribuição adicionada. Obrigado!");
+      button.disabled = true; button.textContent = "Salvando…";
+      try {
+        await addContribution({ cat: $("#mcat").value, item, who });
+        $("#mitem").value = "";
+        toast("Contribuição registrada e compartilhada!");
+      } catch (error) {
+        console.error("Erro ao salvar contribuição:", error);
+        toast(error?.message === "A lista compartilhada ainda não está disponível." ? error.message : sharedError);
+      } finally { button.disabled = false; button.textContent = "Adicionar minha contribuição"; }
     });
+
     $("#copy").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(summary());
         toast("Resumo copiado. É só colar no grupo!");
       } catch (error) { toast("Não foi possível copiar automaticamente. Use o botão de WhatsApp."); }
     });
+
     render();
+    connectSharedList();
   </script>
 </body>
 </html>
