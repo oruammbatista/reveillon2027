@@ -105,7 +105,7 @@
     .menu-category h3 { display: flex; align-items: center; gap: 9px; margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 600 22px var(--serif); }
     .menu-category h3 span { color: var(--gold-dark); font: 12px var(--sans); }
     .menu-category .list { margin-top: 4px; }
-    .playlist { overflow: hidden; padding: 10px; background: #171511; border-radius: 12px; box-shadow: var(--shadow); }
+    .playlist { overflow: hidden; padding: 10px; background: linear-gradient(135deg,#f2e7ce,#fffdf7); border: 1px solid #c7a96b; border-radius: 18px; box-shadow: var(--shadow); }
     .playlist iframe { display: block; width: 100%; height: 352px; border: 0; border-radius: 8px; }
     .playlist-note { margin: 10px 2px 0; color: var(--muted); font-size: 12px; }
     .send { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
@@ -200,7 +200,7 @@
     .remove { border-radius:999px; }
     .menu-category { margin-top:26px; padding:0 0 4px; }
     .menu-category h3 { color:#3a3020; font-size:24px; }
-    .playlist { padding:9px; border:1px solid #b99857; border-radius:18px; background:linear-gradient(135deg,#29251e,#0e0d0b); }
+    .playlist { padding:9px; border:1px solid #b99857; border-radius:18px; background:linear-gradient(135deg,#f2e7ce,#fffdf7); }
     .playlist iframe { border-radius:11px; }
     .send .btn,.send button { min-height:46px; }
     footer { margin-top:65px; padding:26px 0 0; color:#76603a; border-top:1px solid var(--line); font-size:19px; }
@@ -300,7 +300,22 @@
       .sun-sticker { left:4%;top:4%;width:65px;height:65px; }
       .moon-sticker { right:3%;bottom:4%;width:59px;height:72px; }
     }
-    @media(prefers-reduced-motion:reduce) { .sun-sticker { animation:none!important; } }
+    /* Sol e lua agora usam a mesma linguagem visual dos stickers de drinks:
+       imagem recortada, contorno branco, brilho de joalheria e sombra suave. */
+    .sun-sticker, .moon-sticker {
+      display:block; object-fit:contain; background:transparent; border:0;
+      filter:drop-shadow(0 8px 7px rgba(92,66,20,.17));
+      pointer-events:none;
+    }
+    .sun-sticker { animation:sunSpin 38s linear infinite; transform-origin:50% 50%; }
+    .moon-sticker { animation:celestialFloat 7s ease-in-out infinite; }
+    @keyframes sunSpin { to { transform:rotate(360deg); } }
+    @keyframes celestialFloat { 0%,100% { translate:0 0; } 50% { translate:0 -6px; } }
+    @media(max-width:700px) {
+      .sun-sticker { left:4%;top:4%;width:68px;height:72px; }
+      .moon-sticker { right:3%;bottom:4%;width:61px;height:68px; }
+    }
+    @media(prefers-reduced-motion:reduce) { .sun-sticker,.moon-sticker { animation:none!important; } }
 
   </style>
 </head>
@@ -314,32 +329,8 @@
       <div class="hero-orbit" aria-label="Réveillon 2027">
         <span class="orbit-line orbit-line-a" aria-hidden="true"></span>
         <span class="orbit-line orbit-line-b" aria-hidden="true"></span>
-        <div class="sun-sticker" aria-label="Sol metálico sorridente">
-          <svg viewBox="0 0 140 140" role="img" aria-hidden="true">
-            <defs>
-              <linearGradient id="sunGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c6"/><stop offset=".28" stop-color="#e8bd58"/><stop offset=".58" stop-color="#a96e19"/><stop offset=".8" stop-color="#ffe9a0"/><stop offset="1" stop-color="#bd8730"/></linearGradient>
-              <radialGradient id="sunFace" cx="32%" cy="25%"><stop offset="0" stop-color="#fff8dc"/><stop offset=".5" stop-color="#e9c46a"/><stop offset="1" stop-color="#b77b25"/></radialGradient>
-              <filter id="sunShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#8a6425" flood-opacity=".25"/></filter>
-            </defs>
-            <g fill="url(#sunGold)" stroke="#9b6c27" stroke-width="1.1" filter="url(#sunShadow)">
-              <path d="M70 2 L79 22 L96 8 L98 31 L121 25 L112 47 L137 57 L116 70 L135 86 L111 92 L119 116 L96 108 L86 135 L70 116 L54 136 L45 111 L21 120 L29 96 L4 88 L24 70 L3 54 L28 45 L19 22 L44 31 L48 7 L65 23 Z"/>
-            </g>
-            <circle cx="70" cy="70" r="43" fill="url(#sunFace)" stroke="#fff0bd" stroke-width="2"/>
-            <path d="M49 63 Q54 55 59 63" fill="none" stroke="#68451d" stroke-width="3.5" stroke-linecap="round"/>
-            <path d="M81 63 Q86 55 91 63" fill="none" stroke="#68451d" stroke-width="3.5" stroke-linecap="round"/>
-            <path d="M51 79 Q70 99 89 79" fill="none" stroke="#68451d" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="43" cy="76" r="5" fill="#d98a69" opacity=".55"/><circle cx="97" cy="76" r="5" fill="#d98a69" opacity=".55"/>
-            <path d="M40 43 Q52 30 66 34" fill="none" stroke="#fff8df" stroke-width="3" opacity=".75" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div class="moon-sticker" aria-label="Lua crescente metálica">
-          <svg viewBox="0 0 100 120" role="img" aria-hidden="true">
-            <defs><linearGradient id="moonSilver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#d9dce0"/><stop offset=".62" stop-color="#92979e"/><stop offset=".82" stop-color="#f7f5ed"/><stop offset="1" stop-color="#aeb2b8"/></linearGradient></defs>
-            <path d="M69 8 C29 17 14 61 35 91 C48 109 69 113 88 102 C52 111 31 76 39 45 C44 27 55 15 69 8Z" fill="url(#moonSilver)" stroke="#858991" stroke-width="2"/>
-            <path d="M52 22 Q38 42 43 61" fill="none" stroke="#fff" stroke-width="4" opacity=".7" stroke-linecap="round"/>
-            <circle cx="69" cy="18" r="2" fill="#fff"/><circle cx="28" cy="25" r="2" fill="#c69a48"/>
-          </svg>
-        </div>
+        <img class="sun-sticker" src="assets/sun-sticker.png" alt="Sticker de sol sorridente em ouro polido, cravejado de cristais, com contorno branco" />
+        <img class="moon-sticker" src="assets/moon-sticker.png" alt="Sticker de lua crescente em metal prateado, cravejada de cristais, com contorno branco" />
         <div class="hero-title-lockup"><span class="lockup-top">ONE NIGHT · ENDLESS SPARKLE</span><strong>Réveillon <i>2027</i></strong><span class="lockup-bottom">C’EST LA VIE · CASA DA LIZZIE</span></div>
       </div>
       <p class="where">Casa da Lizzie · Canasvieiras</p>
@@ -418,11 +409,11 @@
       <div class="section-head">
         <div class="heading-with-sticker"><div><span class="mini-overline">SOUNDTRACK OF THE NIGHT</span><h2>A trilha da virada</h2></div><img class="section-sticker mini-star" src="assets/star-gold.png" alt="Estrela dourada"></div><span class="section-kicker">03 · Som na caixa</span>
       </div>
-      <p class="sub">Já pode ir entrando no clima. A playlist fica aqui para tocar enquanto a gente se prepara para 2027.</p>
+      <p class="sub">Madonna na trilha da virada: dê o play e deixe o clima tomar conta.</p>
       <div class="playlist">
-        <iframe title="Playlist do Réveillon 2027 no Spotify" src="https://open.spotify.com/embed/playlist/06G56Ww0rgNSjyb7GXB5iZ?utm_source=generator&theme=0" width="100%" height="352" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+        <iframe title="Confess Even More — Madonna no SoundCloud" width="100%" height="450" scrolling="no" frameborder="0" allow="autoplay" loading="eager" src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/joao-gimenez-82081026/confess-even-more-madonna&amp;color=%23b58a35&amp;auto_play=true&amp;hide_related=true&amp;show_comments=false&amp;show_user=true&amp;show_reposts=false&amp;show_teaser=true&amp;visual=true"></iframe>
       </div>
-      <p class="playlist-note">Se o player não carregar, <a href="https://open.spotify.com/playlist/06G56Ww0rgNSjyb7GXB5iZ?si=cA-bi5ldRmS0fC7xmgil-A" target="_blank" rel="noopener">abra a playlist diretamente no Spotify</a>.</p>
+      <p class="playlist-note">Se o player não carregar, <a href="https://soundcloud.com/joao-gimenez-82081026/confess-even-more-madonna" target="_blank" rel="noopener">ouça Confess Even More — Madonna diretamente no SoundCloud</a>.</p>
     </section>
 
     <section id="compartilhar">
@@ -472,8 +463,12 @@
 
     // Categorias e sugestões para a ceia.
     const SUG = {
-      Salgados: ["Arroz à grega", "Farofa especial", "Salpicão", "Maionese de batata", "Lentilha da sorte", "Tábua de frios", "Quiche", "Empadão", "Mini quiches", "Bolinho de bacalhau", "Bruschettas", "Pão de alho", "Escondidinho", "Cuscuz paulista"],
-      Doces: ["Pavê", "Mousse de maracujá", "Manjar com calda de ameixa", "Pudim", "Cheesecake", "Torta de limão", "Rabanada", "Brownie", "Brigadeiro", "Salada de frutas", "Uvas e frutas frescas", "Panetone ou chocotone"],
+      Salgados: [
+        "Arroz à grega", "Arroz de lentilha", "Farofa de frutas secas", "Farofa de bacon", "Salpicão de frango", "Salpicão vegetariano", "Maionese de batata", "Lentilha da sorte", "Tábua de frios e queijos", "Quiche de alho-poró", "Quiche de queijo", "Empadão de palmito", "Empadão de frango", "Bolinho de bacalhau", "Bruschettas", "Pão de alho", "Escondidinho de carne-seca", "Cuscuz paulista", "Lombo assado fatiado", "Tender com molho de frutas", "Camarão ao alho e óleo", "Ceviche", "Caprese no palito", "Tomates confitados com torradas", "Dadinho de tapioca", "Mini sanduíches", "Patê de azeitona com torradas", "Homus com legumes", "Batatas rústicas", "Legumes assados"
+      ],
+      Doces: [
+        "Pavê de chocolate", "Pavê de frutas", "Mousse de maracujá", "Mousse de limão", "Manjar com calda de ameixa", "Pudim de leite", "Cheesecake de frutas vermelhas", "Torta de limão", "Torta de maçã", "Rabanada tradicional", "Rabanada recheada", "Brownie", "Brigadeiro gourmet", "Beijinho", "Salada de frutas", "Uvas e frutas frescas", "Panetone ou chocotone", "Tiramisù", "Panna cotta", "Banoffee", "Torta holandesa", "Bolo gelado de coco", "Merengue de morango", "Pavlova com frutas", "Quindim", "Manjar de coco", "Gelatina mosaico", "Cheesecake de doce de leite", "Trufas e bombons", "Sorvete com caldas"
+      ],
       Bebidas: ["Espumante", "Champagne", "Vinho branco", "Vinho rosé", "Cerveja", "Gin", "Vodka", "Refrigerante", "Água sem gás", "Água com gás", "Sucos", "Água tônica", "Gelo"],
       Adicionais: ["Copos", "Taças", "Pratos descartáveis", "Talheres", "Guardanapos", "Papel-toalha", "Abridor de garrafa", "Saca-rolhas", "Balde de gelo", "Cooler", "Sacos de lixo", "Potes para guardar comida", "Papel-alumínio", "Velas", "Caixa de som"]
     };
@@ -564,7 +559,7 @@
         text += items.length ? items.map(item => `• ${item.item} — ${item.who}`).join("\n") : "• A combinar";
         text += "\n";
       }
-      text += "\n🎶 Playlist: https://open.spotify.com/playlist/06G56Ww0rgNSjyb7GXB5iZ";
+      text += "\n🎶 Trilha da virada — Madonna: https://soundcloud.com/joao-gimenez-82081026/confess-even-more-madonna";
       return text.trim();
     }
 
